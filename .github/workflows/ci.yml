@@ -1,0 +1,22 @@
+name: CI
+on:
+  push:
+  pull_request:
+  release:
+    types: [published]
+permissions:
+  contents: write
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with: { php-version: '8.2' }
+      - run: php -l wp-mini-mcp/wp-mini-mcp.php && php -l wp-mini-mcp/includes/class-updater.php
+      - run: php tests/run.php
+      - run: bin/build-zip.sh
+      - if: github.event_name == 'release'
+        run: gh release upload "${{ github.event.release.tag_name }}" dist/wp-mini-mcp.zip --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}
