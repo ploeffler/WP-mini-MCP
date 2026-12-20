@@ -63,4 +63,4 @@ Eigenständig, ohne WordPress-Testsuite (WP-Funktionen sind gestubbt). Geprüft 
 
 ## Release
 
-`bin/build-zip.sh` baut `dist/wp-mini-mcp.zip`. Beim Veröffentlichen eines GitHub-Releases hängt der CI-Workflow die ZIP automatisch an. Version dabei in `wp-mini-mcp/wp-mini-mcp.php` (Header und `WP_MINI_MCP_VERSION`) anheben.
+`bin/build-zip.sh` baut `dist/wp-mini-mcp.zip`. Sobald auf `main` eine neue Versionsnummer liegt, legt der Workflow `release.yml` das Release `vX.Y.Z` samt ZIP automatisch an. Version dabei in `wp-mini-mcp/wp-mini-mcp.php` (Header und `WP_MINI_MCP_VERSION`) anheben.

@@ -1,11 +1,10 @@
 name: CI
 on:
-  push:
   pull_request:
-  release:
-    types: [published]
+  push:
+    branches-ignore: [main]
 permissions:
-  contents: write
+  contents: read
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -16,7 +15,3 @@ jobs:
       - run: php -l wp-mini-mcp/wp-mini-mcp.php && php -l wp-mini-mcp/includes/class-updater.php
       - run: php tests/run.php
       - run: bin/build-zip.sh
-      - if: github.event_name == 'release'
-        run: gh release upload "${{ github.event.release.tag_name }}" dist/wp-mini-mcp.zip --clobber
-        env:
-          GH_TOKEN: ${{ github.token }}

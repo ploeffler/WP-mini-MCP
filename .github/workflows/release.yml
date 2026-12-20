@@ -1,0 +1,57 @@
+# Legt die Release automatisch an, sobald auf main eine neue Versionsnummer liegt
+# (Plugin-Header und WP_MINI_MCP_VERSION gleich, Tag vX.Y.Z noch nicht vorhanden).
+# Geht auch per Hand (workflow_dispatch) oder über einen gepushten Tag.
+# Baut wp-mini-mcp.zip und hängt sie an die Release (daraus aktualisiert sich das Plugin selbst).
+name: Release
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: release
+  cancel-in-progress: false
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: shivammathur/setup-php@v2
+        with: { php-version: '8.2' }
+      - run: php tests/run.php
+      - name: Version prüfen
+        id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          main=wp-mini-mcp/wp-mini-mcp.php
+          header=$(grep -m1 -oP 'Version:\s*\K[0-9.]+' $main)
+          const=$(grep -m1 -oP "WP_MINI_MCP_VERSION', '\K[0-9.]+" $main)
+          if [ "$GITHUB_REF_TYPE" = tag ]; then tag="$GITHUB_REF_NAME"; else tag="v$header"; fi
+          if [ "${tag#v}" != "$header" ] || [ "$header" != "$const" ]; then
+            echo "Tag $tag, Header $header, Konstante $const passen nicht zusammen"
+            [ "$GITHUB_REF_TYPE" = tag ] && exit 1
+            echo "release=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if [ "$GITHUB_REF_TYPE" != tag ] && [ "$GITHUB_EVENT_NAME" != workflow_dispatch ] && gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release $tag gibt es schon"; echo "release=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "release=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: ZIP bauen
+        if: steps.v.outputs.release == 'true'
+        run: bin/build-zip.sh
+      - name: Release anlegen
+        if: steps.v.outputs.release == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.v.outputs.tag }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/wp-mini-mcp.zip --clobber
+          else
+            gh release create "$TAG" dist/wp-mini-mcp.zip --target "$GITHUB_SHA" --title "$TAG" --generate-notes
+          fi
